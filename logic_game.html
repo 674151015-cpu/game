@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scratch Master Quiz</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600&display=swap');
+        body { font-family: 'Kanit', sans-serif; background: #4c97ff; background-image: radial-gradient(#61a3ff 20%, transparent 20%), radial-gradient(#61a3ff 20%, transparent 20%); background-position: 0 0, 50px 50px; background-size: 100px 100px; color: white; min-height: screen; overflow: hidden; }
+        .glass { background: rgba(255, 255, 255, 0.95); color: #4d4d4d; backdrop-filter: blur(10px); border: 4px solid #3373cc; }
+        
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-10px); }
+            40%, 80% { transform: translateX(10px); }
+        }
+        .shake-anim { animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both; }
+
+        .error-border {
+            position: fixed; inset: 0; pointer-events: none;
+            box-shadow: inset 0 0 0 0px rgba(239, 68, 68, 0.8);
+            transition: box-shadow 0.2s; z-index: 99;
+        }
+        .error-active { box-shadow: inset 0 0 0 20px rgba(239, 68, 68, 0.8); }
+
+        .btn-correct { background-color: #4dc95c !important; color: white !important; border-color: #3ba348 !important; }
+        .btn-wrong { background-color: #ff6666 !important; color: white !important; border-color: #e64d4d !important; }
+        .answer-btn { transition: all 0.2s ease; border: 2px solid #ddd; font-weight: 600; }
+        .scratch-orange { color: #ffab19; }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+    <div id="flash-overlay" class="error-border"></div>
+
+    <div id="login-screen" class="glass p-10 rounded-3xl shadow-2xl w-full max-w-md text-center">
+        <div class="mb-4 inline-flex p-5 bg-orange-100 rounded-full">
+            <i class="fas fa-cat text-6xl scratch-orange"></i>
+        </div>
+        <h1 class="text-3xl font-bold mb-2 text-[#4c97ff]">Scratch Quiz</h1>
+        <p class="mb-8 text-gray-500">พร้อมที่จะเป็นโปรแกรมเมอร์ตัวจิ๋วหรือยัง?</p>
+        <input type="text" id="username" placeholder="ใส่ชื่อเท่ๆ ของคุณ" class="w-full p-4 rounded-xl border-2 border-gray-200 mb-6 text-center text-xl outline-none focus:border-[#4c97ff]">
+        <button onclick="startGame()" class="w-full bg-[#ffab19] hover:bg-[#eb9a10] text-white py-4 rounded-xl font-bold text-lg shadow-lg active:scale-95 transition-all">เริ่มเรียนรู้!</button>
+    </div>
+
+    <div id="game-screen" class="hidden w-full max-w-2xl">
+        <div id="game-card" class="glass p-8 rounded-3xl shadow-2xl relative">
+            <div class="flex justify-between items-center mb-8 border-b-2 border-gray-100 pb-4">
+                <div class="flex items-center gap-2">
+                    <span class="bg-[#4c97ff] text-white px-4 py-1 rounded-full font-bold" id="display-name"></span>
+                </div>
+                <div id="lives-container" class="flex gap-2 text-2xl"></div>
+            </div>
+
+            <div class="text-center mb-8">
+                <div id="icon-display" class="mb-6">
+                    </div>
+                <h2 id="question-text" class="text-2xl font-bold text-gray-700 leading-tight"></h2>
+            </div>
+
+            <div id="options-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8"></div>
+
+            <div class="flex justify-between items-center pt-4 border-t-2 border-gray-100">
+                <div class="text-gray-500">คะแนน: <span id="score" class="text-[#4dc95c] font-bold text-2xl">0</span></div>
+                <div class="bg-gray-100 px-4 py-1 rounded-lg text-sm text-gray-400 font-bold uppercase">ข้อที่ <span id="q-count">1</span></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="result-screen" class="hidden glass p-12 rounded-3xl shadow-2xl w-full max-w-md text-center">
+        <div class="text-7xl mb-6 animate-bounce">🥇</div>
+        <h2 class="text-3xl font-bold mb-2 text-[#4c97ff]">เก่งมากเจ้าเหมียว!</h2>
+        <p id="final-name" class="text-gray-500 mb-8"></p>
+        <div class="bg-blue-50 border-2 border-blue-100 rounded-2xl p-6 mb-8">
+            <span class="block text-gray-400 text-sm uppercase font-bold mb-1">คะแนนที่คุณทำได้</span>
+            <span id="final-score" class="text-6xl font-black text-[#ffab19]">0</span>
+        </div>
+        <button onclick="location.reload()" class="w-full bg-[#4c97ff] hover:bg-[#3373cc] text-white py-4 rounded-xl font-bold transition-all shadow-lg">เล่นอีกรอบ</button>
+    </div>
+
+    <script>
+        const questions = [
+            { q: "ถ้าต้องการให้ตัวละครเคลื่อนที่ ต้องเลือกกลุ่มบล็อกสีอะไร?", options: ["สีฟ้า (Motion)", "สีม่วง (Looks)", "สีเหลือง (Events)", "สีส้ม (Control)"], answer: 0, icon: "fa-walking", color: "text-blue-500" },
+            { q: "บล็อก 'When Green Flag Clicked' อยู่ในกลุ่มใด?", options: ["Motion", "Sensing", "Events", "Operators"], answer: 2, icon: "fa-flag", color: "text-yellow-500" },
+            { q: "หากต้องการให้ตัวละครพูดว่า 'Hello' ต้องใช้บล็อกสีอะไร?", options: ["สีฟ้า", "สีม่วง (Looks)", "สีเขียว", "สีแดง"], answer: 1, icon: "fa-comment-dots", color: "text-purple-500" },
+            { q: "บล็อกที่ใช้สั่งให้ทำซ้ำไปเรื่อยๆ คือบล็อกใด?", options: ["Repeat 10", "Forever", "If then", "Wait 1 sec"], answer: 1, icon: "fa-redo-alt", color: "text-orange-500" },
+            { q: "แกน X ใน Scratch ใช้กำหนดทิศทางใด?", options: ["บน-ล่าง", "หายตัว-ปรากฏตัว", "ซ้าย-ขวา", "หมุนตัว"], answer: 2, icon: "fa-arrows-alt-h", color: "text-blue-400" }
+        ];
+
+        let currentIdx = 0;
+        let score = 0;
+        let lives = 3;
+        let isLocked = false;
+
+        function startGame() {
+            const user = document.getElementById('username').value;
+            if (!user) return;
+            document.getElementById('display-name').innerText = user;
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            updateLives();
+            loadQuestion();
+        }
+
+        function updateLives() {
+            const container = document.getElementById('lives-container');
+            container.innerHTML = '';
+            for(let i=0; i<3; i++) {
+                container.innerHTML += `<i class="fas fa-heart ${i < lives ? 'text-red-500' : 'text-gray-200'}"></i>`;
+            }
+        }
+
+        function loadQuestion() {
+            isLocked = false;
+            const q = questions[currentIdx];
+            document.getElementById('question-text').innerText = q.q;
+            document.getElementById('score').innerText = score;
+            document.getElementById('q-count').innerText = currentIdx + 1;
+            
+            const iconBox = document.getElementById('icon-display');
+            iconBox.innerHTML = `<i class="fas ${q.icon} ${q.color} text-7xl drop-shadow-lg"></i>`;
+
+            const grid = document.getElementById('options-grid');
+            grid.innerHTML = '';
+            q.options.forEach((opt, i) => {
+                const btn = document.createElement('button');
+                btn.className = "answer-btn p-5 rounded-2xl bg-white hover:bg-gray-50 text-left flex items-center shadow-sm";
+                btn.innerHTML = `<span class="bg-gray-100 w-8 h-8 rounded-full flex items-center justify-center mr-3 text-xs font-bold text-gray-400">${i + 1}</span> ${opt}`;
+                btn.onclick = () => handleAnswer(i, btn);
+                grid.appendChild(btn);
+            });
+        }
+
+        function handleAnswer(selected, btn) {
+            if (isLocked) return;
+            isLocked = true;
+
+            const correct = questions[currentIdx].answer;
+            const card = document.getElementById('game-card');
+            const flash = document.getElementById('flash-overlay');
+
+            if (selected === correct) {
+                btn.classList.add('btn-correct');
+                score += 10;
+                confetti({ particleCount: 150, spread: 70, origin: { y: 0.7 }, colors: ['#4c97ff', '#ffab19', '#ffffff'] });
+            } else {
+                btn.classList.add('btn-wrong');
+                document.querySelectorAll('.answer-btn')[correct].classList.add('btn-correct');
+                lives--;
+                updateLives();
+                card.classList.add('shake-anim');
+                flash.classList.add('error-active');
+                setTimeout(() => { card.classList.remove('shake-anim'); flash.classList.remove('error-active'); }, 400);
+            }
+
+            setTimeout(() => {
+                currentIdx++;
+                if (lives > 0 && currentIdx < questions.length) {
+                    loadQuestion();
+                } else {
+                    showResult();
+                }
+            }, 1200);
+        }
+
+        function showResult() {
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.remove('hidden');
+            document.getElementById('final-name').innerText = "คุณ " + document.getElementById('username').value;
+            document.getElementById('final-score').innerText = score;
+            if (score >= 40) confetti({ particleCount: 300, spread: 180 });
+        }
+    </script>
+</body>
+</html>
